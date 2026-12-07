@@ -2,6 +2,7 @@ import { routineMeta } from '../data/routine';
 import type { DayPlan } from '../data/routine';
 
 export type Progress = Record<string, Record<string, boolean[]>>;
+export type ExerciseChoices = Record<string, Record<string, string>>;
 
 /** Monday's calendar date in the visitor's timezone. Local noon avoids DST edges. */
 export function getWeekKey(date = new Date()): string {
@@ -25,13 +26,30 @@ function ownValue(value: Record<string, unknown>, key: string): unknown {
   return Object.hasOwn(value, key) ? value[key] : undefined;
 }
 
+export function sanitizeExerciseChoices(value: unknown, days: DayPlan[]): ExerciseChoices {
+  const savedChoices = record(ownValue(record(value), 'exerciseChoices'));
+  const choices: ExerciseChoices = {};
+  for (const day of days) {
+    const savedDay = record(ownValue(savedChoices, day.id));
+    for (const [slotId, group] of Object.entries(day.exerciseOptions ?? {})) {
+      const choice = ownValue(savedDay, slotId);
+      if (typeof choice === 'string' && group.options.some(({ exercise }) => exercise.id === choice)) {
+        (choices[day.id] ??= {})[slotId] = choice;
+      }
+    }
+  }
+  return choices;
+}
+
 /** Retains only the current routine's sets and literal boolean completion values. */
 export function sanitizeProgress(value: unknown, days: DayPlan[]): Progress {
   const source = record(value);
   return Object.fromEntries(days.filter((day) => day.type === 'workout').map((day) => {
     const savedDay = record(ownValue(source, day.id));
     const dayProgress = Object.fromEntries(day.exercises.map((exercise) => {
-      const savedSets = ownValue(savedDay, exercise.id);
+      // The Monday chest fly used the cable-fly key before its equipment was corrected.
+      const savedSets = ownValue(savedDay, exercise.id)
+        ?? (exercise.id === 'pec-deck-fly' ? ownValue(savedDay, 'cable-fly') : undefined);
       const sets = Array.from({ length: exercise.sets }, (_, index) =>
         Array.isArray(savedSets) && savedSets[index] === true,
       );

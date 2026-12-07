@@ -31,7 +31,7 @@ function ViewerMedia({ exercise, onOpenGuide }: ExerciseViewerProps) {
       <div className="viewer-placeholder">
         <BarbellIcon size={64} weight="light" aria-hidden="true" />
         <strong>{unavailable ? 'Demonstration unavailable' : 'Demonstration coming soon'}</strong>
-        <p>{unavailable ? 'This demonstration could not be loaded. Exercise notes are still available below.' : 'Your Bacon Hair demonstration will appear here.'}</p>
+        <p>{unavailable ? 'This demonstration could not be loaded. Exercise notes are still available below.' : 'An exercise preview will appear here when available.'}</p>
       </div>
     );
   }
@@ -50,7 +50,7 @@ function ViewerMedia({ exercise, onOpenGuide }: ExerciseViewerProps) {
   }
 
   if (media.kind === 'image') {
-    return <img className="viewer-image" src={source!} alt={media.alt || `${exercise.name} Bacon Hair image concept`} onError={() => setFailed(true)} />;
+    return <img className="viewer-image" src={source!} alt={media.alt || `${exercise.name} illustration`} onError={() => setFailed(true)} />;
   }
 
   return (
@@ -76,7 +76,7 @@ export default function ExerciseViewer({ exercise, onOpenGuide }: ExerciseViewer
           Exercise notes <ArrowUpRightIcon size={17} aria-hidden="true" />
         </button>
       </figcaption>
-      {exercise.media?.kind === 'image' && <p className="viewer-status">{exercise.media.caption || 'Bacon Hair image concept. Animation is not added yet.'}</p>}
+      {exercise.media?.kind === 'image' && <p className="viewer-status">{exercise.media.caption || 'Exercise illustration'}</p>}
     </figure>
   );
 }

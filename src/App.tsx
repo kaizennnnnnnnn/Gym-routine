@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, BarbellIcon, CheckIcon, CheckCircleIcon, CoffeeIcon, CopyIcon, InfoIcon, MagnifyingGlassIcon, ShareNetworkIcon, TimerIcon } from '@phosphor-icons/react';
-import { exerciseLibrary, routineMeta, weekPlan } from './data/routine';
-import type { DayPlan, Exercise } from './data/routine';
-import { countCompletedSets, countTotalSets, getStorageKey, getWeekKey, sanitizeProgress, toggleSet } from './lib/progress';
-import type { Progress } from './lib/progress';
+import { exerciseLibrary, exerciseWithMascot, routineMeta, weekPlan } from './data/routine';
+import type { DayPlan, Exercise, ExerciseOptionGroup } from './data/routine';
+import { countCompletedSets, countTotalSets, getStorageKey, getWeekKey, sanitizeExerciseChoices, sanitizeProgress, toggleSet } from './lib/progress';
+import type { ExerciseChoices, Progress } from './lib/progress';
 import { assetUrl } from './lib/assets';
+import { mascotForDate, mascots } from './lib/mascot';
+import type { Mascot } from './lib/mascot';
 import ExerciseDialog from './components/ExerciseDialog';
 import ExerciseViewer from './components/ExerciseViewer';
 import RestTimer from './components/RestTimer';
@@ -24,22 +26,31 @@ function dayDate(start: Date, index: number) {
 }
 
 function firstPreview(day: DayPlan) {
-  return day.exercises.find((item) => item.media)?.id ?? day.exercises[0]?.id ?? null;
+  return day.exercises.find((item) => item.media || item.mascotImages)?.id ?? day.exercises[0]?.id ?? null;
 }
 
-function readProgress(date: Date): { progress: Progress; available: boolean } {
+function todayIndex() {
+  return (new Date().getDay() + 6) % 7;
+}
+
+function readProgress(date: Date): { progress: Progress; exerciseChoices: ExerciseChoices; available: boolean } {
   try {
     const saved = localStorage.getItem(getStorageKey(date));
     let parsed: unknown = null;
     try { parsed = saved ? JSON.parse(saved) : null; } catch { /* Invalid saved data starts fresh. */ }
-    return { progress: sanitizeProgress(parsed, weekPlan), available: true };
+    return {
+      progress: sanitizeProgress(parsed, weekPlan),
+      exerciseChoices: sanitizeExerciseChoices(parsed, weekPlan),
+      available: true,
+    };
   } catch {
-    return { progress: sanitizeProgress(null, weekPlan), available: false };
+    return { progress: sanitizeProgress(null, weekPlan), exerciseChoices: {}, available: false };
   }
 }
 
-function ExerciseRow({ exercise, index, completed, active, onToggle, onSelect, onOpen, onRest }: {
+function ExerciseRow({ exercise, index, completed, active, optionGroup, onChoose, onToggle, onSelect, onOpen, onRest }: {
   exercise: Exercise; index: number; completed: boolean[]; active: boolean;
+  optionGroup?: ExerciseOptionGroup; onChoose: (exerciseId: string) => void;
   onToggle: (set: number) => void; onSelect: () => void; onOpen: () => void; onRest: () => void;
 }) {
   return <article className="exercise-row" data-active={active}>
@@ -50,6 +61,13 @@ function ExerciseRow({ exercise, index, completed, active, onToggle, onSelect, o
     <div className="row-copy">
       <h4><button onClick={onSelect}>{exercise.name}</button></h4>
       <div className="row-detail"><span>{exercise.equipment}</span><button className="rest-link" onClick={onRest} aria-label={`Start ${exercise.restSeconds} second rest timer`}><TimerIcon size={13} aria-hidden="true" />{exercise.restSeconds}s rest</button></div>
+      {optionGroup && (
+        <div className="exercise-options" role="group" aria-label={optionGroup.label}>
+          {optionGroup.options.map(({ label, exercise: option }) => (
+            <button key={option.id} type="button" aria-pressed={exercise.id === option.id} onClick={() => onChoose(option.id)}>{label}</button>
+          ))}
+        </div>
+      )}
     </div>
     <div className="row-prescription"><strong>{exercise.sets} × {exercise.reps}</strong><span>sets × reps</span></div>
     <div className="set-tracker" aria-label={`${exercise.name} sets`}>
@@ -59,14 +77,16 @@ function ExerciseRow({ exercise, index, completed, active, onToggle, onSelect, o
   </article>;
 }
 
-function WeekView({ start, initialIndex, onWeekChange, onOpen }: { start: Date; initialIndex?: number; onWeekChange: (offset: number, dayIndex?: number) => void; onOpen: (exercise: Exercise) => void }) {
+function WeekView({ start, selectedIndex, mascot, onDaySelect, onWeekChange, onOpen }: {
+  start: Date; selectedIndex: number; mascot: Mascot; onDaySelect: (index: number) => void;
+  onWeekChange: (offset: number, dayIndex?: number) => void; onOpen: (exercise: Exercise) => void;
+}) {
   const isCurrentWeek = getWeekKey(start) === getWeekKey();
-  const todayIndex = (new Date().getDay() + 6) % 7;
-  const initialDayIndex = initialIndex ?? (isCurrentWeek ? todayIndex : 0);
-  const [selectedIndex, setSelectedIndex] = useState(initialDayIndex);
-  const [previewId, setPreviewId] = useState(() => firstPreview(weekPlan[initialDayIndex]));
+  const currentDayIndex = todayIndex();
+  const [previewId, setPreviewId] = useState(() => firstPreview(weekPlan[selectedIndex]));
   const [saved] = useState(() => readProgress(start));
   const [progress, setProgress] = useState(saved.progress);
+  const [exerciseChoices, setExerciseChoices] = useState(saved.exerciseChoices);
   const [storageAvailable, setStorageAvailable] = useState(saved.available);
   const [timerRequest, setTimerRequest] = useState<{ seconds: number; token: number } | null>(null);
   const [resetRequested, setResetRequested] = useState(false);
@@ -75,7 +95,8 @@ function WeekView({ start, initialIndex, onWeekChange, onOpen }: { start: Date; 
   const viewerRef = useRef<HTMLDivElement>(null);
   const storageKey = getStorageKey(start);
   const day = weekPlan[selectedIndex];
-  const selectedExercise = day.exercises.find((item) => item.id === previewId) ?? day.exercises[0];
+  const selectedSlot = day.exercises.find((item) => item.id === previewId) ?? day.exercises[0];
+  const preview = selectedSlot && displayExercise(selectedSlot);
   const totalSets = countTotalSets(day);
   const completedSets = countCompletedSets(day, progress);
   const complete = totalSets > 0 && completedSets === totalSets;
@@ -87,8 +108,8 @@ function WeekView({ start, initialIndex, onWeekChange, onOpen }: { start: Date; 
     : [...new Set(day.exercises.map((item) => item.muscleGroup))].map((name) => ({ name, exercises: day.exercises.filter((item) => item.muscleGroup === name) }));
 
   useEffect(() => {
-    try { localStorage.setItem(storageKey, JSON.stringify(progress)); } catch { setStorageAvailable(false); }
-  }, [progress, storageKey]);
+    try { localStorage.setItem(storageKey, JSON.stringify({ ...progress, exerciseChoices })); } catch { setStorageAvailable(false); }
+  }, [progress, exerciseChoices, storageKey]);
 
   useEffect(() => {
     if (resetRequested) resetDialog.current?.showModal();
@@ -99,14 +120,28 @@ function WeekView({ start, initialIndex, onWeekChange, onOpen }: { start: Date; 
     setTimerRequest((previous) => ({ seconds, token: (previous?.token ?? 0) + 1 }));
   }
 
-  function toggle(exercise: Exercise, set: number) {
-    const wasComplete = progress[day.id]?.[exercise.id]?.[set] === true;
-    setProgress((previous) => toggleSet(previous, day, exercise.id, set));
-    if (!wasComplete) startRest(exercise.restSeconds);
+  function displayExercise(slot: Exercise) {
+    const choice = exerciseChoices[day.id]?.[slot.id];
+    const option = day.exerciseOptions?.[slot.id]?.options.find(({ exercise }) => exercise.id === choice);
+    return exerciseWithMascot(option?.exercise ?? slot, mascot);
+  }
+
+  function chooseOption(slotId: string, exerciseId: string) {
+    setExerciseChoices((previous) => ({
+      ...previous,
+      [day.id]: { ...previous[day.id], [slotId]: exerciseId },
+    }));
+    setPreviewId(slotId);
+  }
+
+  function toggle(slotId: string, restSeconds: number, set: number) {
+    const wasComplete = progress[day.id]?.[slotId]?.[set] === true;
+    setProgress((previous) => toggleSet(previous, day, slotId, set));
+    if (!wasComplete) startRest(restSeconds);
   }
 
   function selectDay(index: number) {
-    setSelectedIndex(index);
+    onDaySelect(index);
     setPreviewId(firstPreview(weekPlan[index]));
   }
 
@@ -124,8 +159,8 @@ function WeekView({ start, initialIndex, onWeekChange, onOpen }: { start: Date; 
       <div className="week-days" role="group" aria-label="Choose a day">
         {weekPlan.map((item, index) => {
           const done = item.type === 'workout' && countCompletedSets(item, progress) === countTotalSets(item);
-          return <button key={item.id} className={`day-button ${index === selectedIndex ? 'selected' : ''} ${item.type === 'rest' ? 'rest-day' : ''}`} aria-pressed={index === selectedIndex} aria-label={`${item.label}, ${item.title}${isCurrentWeek && index === todayIndex ? ', today' : ''}`} onClick={() => selectDay(index)}>
-            <span className="day-name">{item.shortLabel}</span><span className="day-session">{item.title}</span><span className="day-number">{dayDate(start, index).getDate()}</span><span className="day-indicator">{done ? <CheckCircleIcon size={15} weight="fill" aria-label="Workout completed" /> : item.type === 'rest' ? <CoffeeIcon size={15} aria-hidden="true" /> : isCurrentWeek && index === todayIndex ? <span className="today-dot" aria-label="Today" /> : null}</span>
+          return <button key={item.id} className={`day-button ${index === selectedIndex ? 'selected' : ''} ${item.type === 'rest' ? 'rest-day' : ''}`} aria-pressed={index === selectedIndex} aria-label={`${item.label}, ${item.title}${isCurrentWeek && index === currentDayIndex ? ', today' : ''}`} onClick={() => selectDay(index)}>
+            <span className="day-name">{item.shortLabel}</span><span className="day-session">{item.title}</span><span className="day-number">{dayDate(start, index).getDate()}</span><span className="day-indicator">{done ? <CheckCircleIcon size={15} weight="fill" aria-label="Workout completed" /> : item.type === 'rest' ? <CoffeeIcon size={15} aria-hidden="true" /> : isCurrentWeek && index === currentDayIndex ? <span className="today-dot" aria-label="Today" /> : null}</span>
           </button>;
         })}
       </div>
@@ -136,12 +171,27 @@ function WeekView({ start, initialIndex, onWeekChange, onOpen }: { start: Date; 
     <section className="workout-workspace" aria-labelledby="workout-heading">
       <header className="workout-heading"><h2 id="workout-heading"><span>{day.label}<span className="heading-slash"> / </span></span>{day.title}</h2><span className={`session-count ${complete ? 'complete' : ''}`}>{complete && <CheckCircleIcon size={18} aria-hidden="true" />}{completedSets} of {totalSets} sets</span></header>
       <div className="workout-meta"><p className="workout-focus">{day.focus}</p><span className="selected-date">{longDateLabel.format(dayDate(start, selectedIndex))}</span></div>
-      {day.type === 'workout' && selectedExercise ? <>
-        <div className="session-tools" ref={viewerRef}><ExerciseViewer exercise={selectedExercise} onOpenGuide={() => onOpen(selectedExercise)} /><RestTimer request={timerRequest} /></div>
+      {day.type === 'workout' && preview ? <>
+        <div className="session-tools" ref={viewerRef}><ExerciseViewer exercise={preview} onOpenGuide={() => onOpen(preview)} /><RestTimer request={timerRequest} /></div>
         <div className="exercise-list" ref={exerciseList}>
           {exerciseGroups.map(({ name, exercises: groupExercises }) => <section className="exercise-group" key={name} aria-label={`${name} exercises`}>
             <div className="exercise-group-heading"><h3>{name}</h3><span>{groupExercises.reduce((total, item) => total + item.sets, 0)} working sets</span></div>
-            {groupExercises.map((exercise) => <ExerciseRow key={`${day.id}:${exercise.id}`} exercise={exercise} index={day.exercises.indexOf(exercise)} completed={progress[day.id]?.[exercise.id] ?? Array(exercise.sets).fill(false)} active={selectedExercise.id === exercise.id} onToggle={(set) => toggle(exercise, set)} onSelect={() => selectExercise(exercise)} onOpen={() => onOpen(exercise)} onRest={() => startRest(exercise.restSeconds)} />)}
+            {groupExercises.map((slot) => {
+              const exercise = displayExercise(slot);
+              return <ExerciseRow
+                key={`${day.id}:${slot.id}`}
+                exercise={exercise}
+                index={day.exercises.indexOf(slot)}
+                completed={progress[day.id]?.[slot.id] ?? Array(slot.sets).fill(false)}
+                active={selectedSlot.id === slot.id}
+                optionGroup={day.exerciseOptions?.[slot.id]}
+                onChoose={(exerciseId) => chooseOption(slot.id, exerciseId)}
+                onToggle={(set) => toggle(slot.id, exercise.restSeconds, set)}
+                onSelect={() => selectExercise(slot)}
+                onOpen={() => onOpen(exercise)}
+                onRest={() => startRest(exercise.restSeconds)}
+              />;
+            })}
           </section>)}
         </div>
         {complete && <p className="completion-note" role="status"><CheckCircleIcon size={18} aria-hidden="true" />All sets complete. That’s your session for today.</p>}
@@ -153,15 +203,17 @@ function WeekView({ start, initialIndex, onWeekChange, onOpen }: { start: Date; 
   </div>;
 }
 
-function ExerciseLibrary({ onOpen }: { onOpen: (exercise: Exercise) => void }) {
+function ExerciseLibrary({ mascot, onOpen }: { mascot: Mascot; onOpen: (exercise: Exercise) => void }) {
   const [query, setQuery] = useState('');
   const [filter, setFilter] = useState('All');
   const groups = ['All', ...new Set(exerciseLibrary.map((exercise) => exercise.muscleGroup))];
-  const filtered = exerciseLibrary.filter((exercise) => (filter === 'All' || exercise.muscleGroup === filter) && `${exercise.name} ${exercise.equipment} ${exercise.muscleGroup}`.toLowerCase().includes(query.toLowerCase().trim()));
+  const filtered = exerciseLibrary
+    .filter((exercise) => (filter === 'All' || exercise.muscleGroup === filter) && `${exercise.name} ${exercise.equipment} ${exercise.muscleGroup}`.toLowerCase().includes(query.toLowerCase().trim()))
+    .map((exercise) => exerciseWithMascot(exercise, mascot));
   return <section className="library" aria-labelledby="library-title">
-    <div className="library-heading"><div><h2 id="library-title">The exercise library.</h2><p>{routineMeta.hasPlaceholderExercises ? 'Your movements, collected here. Exercise choices are still provisional.' : 'A guide for every movement in your routine.'}</p></div><label className="search-field"><MagnifyingGlassIcon size={19} aria-hidden="true" /><input type="search" aria-label="Search exercises" placeholder="Find an exercise…" value={query} onChange={(event) => setQuery(event.target.value)} /></label></div>
+    <div className="library-heading"><h2 id="library-title">Exercise library</h2><label className="search-field"><MagnifyingGlassIcon size={19} aria-hidden="true" /><input type="search" aria-label="Search exercises" placeholder="Find an exercise…" value={query} onChange={(event) => setQuery(event.target.value)} /></label></div>
     <div className="library-filters" aria-label="Filter by muscle group">{groups.map((group) => <button key={group} aria-pressed={group === filter} className={group === filter ? 'active' : ''} onClick={() => setFilter(group)}>{group}</button>)}</div>
-    <p className="library-count" role="status">{filtered.length} {routineMeta.hasPlaceholderExercises ? 'provisional ' : ''}{filtered.length === 1 ? 'exercise' : 'exercises'}</p>
+    <p className="library-count" role="status">{filtered.length} {filtered.length === 1 ? 'exercise' : 'exercises'}</p>
     <div className="library-grid">{filtered.map((exercise) => <button key={exercise.id} className="library-card" onClick={() => onOpen(exercise)}><div className="library-art">{exercise.media?.kind === 'image' ? <img src={assetUrl(exercise.media.src)} alt="" loading="lazy" /> : <BarbellIcon size={52} weight="light" aria-hidden="true" />}</div><div className="library-card-content"><span>{exercise.muscleGroup}<span className="library-demo">{exercise.media?.kind === 'image' ? 'Image preview' : exercise.media ? 'Demonstration' : 'Demo pending'}</span></span><h3>{exercise.name}</h3><p>{exercise.equipment}<ArrowUpRightIcon size={18} aria-hidden="true" /></p></div></button>)}</div>
     {filtered.length === 0 && <div className="empty-state"><MagnifyingGlassIcon size={35} weight="light" aria-hidden="true" /><h3>No exercises found</h3><p>Try another name, muscle group, or piece of equipment.</p><button className="button button-dark" onClick={() => { setQuery(''); setFilter('All'); }}>Clear filters</button></div>}
   </section>;
@@ -170,12 +222,18 @@ function ExerciseLibrary({ onOpen }: { onOpen: (exercise: Exercise) => void }) {
 export default function App() {
   const [page, setPage] = useState<'week' | 'library'>('week');
   const [currentWeek, setCurrentWeek] = useState(getWeekKey());
-  const [preferredDay, setPreferredDay] = useState<number | undefined>(undefined);
+  const [selectedIndex, setSelectedIndex] = useState(todayIndex);
   const [exercise, setExercise] = useState<Exercise | null>(null);
   const [shareStatus, setShareStatus] = useState('');
   const shareDialog = useRef<HTMLDialogElement>(null);
   const shareInput = useRef<HTMLInputElement>(null);
   const start = weekDate(currentWeek);
+  const mascot = mascotForDate(dayDate(start, selectedIndex));
+  const theme = mascots[mascot];
+
+  useEffect(() => {
+    document.title = `SET — ${theme.title}`;
+  }, [theme.title]);
 
   useEffect(() => {
     if (!shareStatus) return;
@@ -195,19 +253,36 @@ export default function App() {
   }
 
   function changeWeek(offset: number, dayIndex?: number) {
-    setPreferredDay(dayIndex);
-    setCurrentWeek(offset === 0 ? getWeekKey() : getWeekKey(dayDate(start, offset * 7)));
+    const thisWeek = getWeekKey();
+    const targetWeek = offset === 0 ? thisWeek : getWeekKey(dayDate(start, offset * 7));
+    setSelectedIndex(dayIndex ?? (targetWeek === thisWeek ? todayIndex() : 0));
+    setCurrentWeek(targetWeek);
   }
 
-  return <div className="app-shell">
+  return <div className="app-shell" data-mascot={mascot}>
     <a className="skip-link" href="#main">Skip to routine</a>
-    <header className="site-header"><button className="wordmark" onClick={() => setPage('week')} aria-label="SET home">SET.</button><nav aria-label="Main navigation"><button className={page === 'week' ? 'active' : ''} aria-current={page === 'week' ? 'page' : undefined} onClick={() => setPage('week')}>My week</button><button className={page === 'library' ? 'active' : ''} aria-label="Exercise library" aria-current={page === 'library' ? 'page' : undefined} onClick={() => setPage('library')}><span className="nav-long">Exercise library</span><span className="nav-short">Library</span></button></nav><button className="share-button" onClick={share} aria-label="Share routine"><ShareNetworkIcon size={17} aria-hidden="true" /><span>Share routine</span></button></header>
+    <header className="site-header">
+      <button className="wordmark" onClick={() => setPage('week')} aria-label="SET home">
+        <span className="brand-tile" aria-hidden="true"><span className="pixel-mascot" /></span>SET
+      </button>
+      <nav aria-label="Main navigation">
+        <button className={page === 'week' ? 'active' : ''} aria-current={page === 'week' ? 'page' : undefined} onClick={() => setPage('week')}>My week</button>
+        <button className={page === 'library' ? 'active' : ''} aria-label="Exercise library" aria-current={page === 'library' ? 'page' : undefined} onClick={() => setPage('library')}><span className="nav-long">Exercise library</span><span className="nav-short">Library</span></button>
+      </nav>
+      <button className="share-button" onClick={share} aria-label="Share routine"><ShareNetworkIcon size={17} aria-hidden="true" /><span>Share routine</span></button>
+    </header>
     <main id="main">
-      <section className="club-intro" aria-labelledby="page-title"><div className="hero-copy"><span className="hero-eyebrow">YOUR WEEKLY ROUTINE</span><h1 id="page-title">The daily practice.</h1><p>A little structure. A stronger week.</p></div><img className="hero-image" src={assetUrl('/images/training-club-gym.png')} width="2172" height="724" alt="An empty Roblox-style weight room with warm window light, a green bench, and neatly arranged dumbbells." fetchPriority="high" /></section>
-      {routineMeta.hasPlaceholderExercises && <div className="draft-notice"><InfoIcon size={15} aria-hidden="true" /><p><strong>Schedule confirmed.</strong> Exercise choices, reps and rest times are still provisional.</p></div>}
-      {page === 'week' ? <WeekView key={currentWeek} start={start} initialIndex={preferredDay} onWeekChange={changeWeek} onOpen={setExercise} /> : <ExerciseLibrary onOpen={setExercise} />}
+      <section className="club-intro" aria-labelledby="page-title">
+        <div className="hero-copy">
+          <h1 id="page-title">{theme.title}</h1>
+          <p>Your weekly workout routine</p>
+        </div>
+        <img key={mascot} className="hero-image" src={assetUrl(theme.banner)} width="1200" height="400" alt={`${theme.animal} sitting in a colorful gym.`} fetchPriority="high" />
+      </section>
+      {routineMeta.hasPlaceholderExercises && <div className="draft-notice"><InfoIcon size={15} aria-hidden="true" /><p><strong>Schedule confirmed.</strong> Some exercise choices, plus rep ranges and rest times, are still provisional.</p></div>}
+      {page === 'week' ? <WeekView key={currentWeek} start={start} selectedIndex={selectedIndex} mascot={mascot} onDaySelect={setSelectedIndex} onWeekChange={changeWeek} onOpen={setExercise} /> : <ExerciseLibrary mascot={mascot} onOpen={setExercise} />}
     </main>
-    <footer className="site-footer"><span className="footer-brand">SET.</span><span>A routine worth repeating.</span><span>Your routine. Your pace.</span></footer>
+    <footer className="site-footer"><span className="footer-brand">SET</span><span>{theme.title}</span></footer>
     <div className="share-status" role="status">{shareStatus && <><CopyIcon size={15} aria-hidden="true" />{shareStatus}</>}</div>
     <ExerciseDialog exercise={exercise} onClose={() => setExercise(null)} />
     <dialog className="confirm-dialog share-dialog" ref={shareDialog} aria-labelledby="share-title"><h2 id="share-title">Share this routine</h2><p>Copy this link for your training partner. Progress stays on each person’s device.</p><input ref={shareInput} aria-label="Routine link" readOnly value={window.location.href} onFocus={(event) => event.target.select()} /><button className="button button-dark" onClick={() => shareDialog.current?.close()}>Done</button></dialog>

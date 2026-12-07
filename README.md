@@ -2,9 +2,9 @@
 
 A small, mobile-friendly place to share a gym routine. Built with React, TypeScript, and Vite, ready to import into Vercel.
 
-The site uses the selected **Training Club** design: warm ivory, forest green, terracotta details, self-hosted DM Serif Display and DM Sans, an open weekly timetable, and a large inline exercise viewer beside the timer. The header's empty Roblox-style gym is generated artwork. Select an exercise thumbnail or name to change the viewer, and open Exercise notes for its full guide. Still images are labeled explicitly; missing demonstrations have a visible pending state. The timetable becomes a compact day selector on phones.
+The gym uses a cozy pixel-art design with a lilac, mint, and butter-yellow palette and self-hosted Pixelify Sans and DM Sans. Kitten Gym and Bunny Gym alternate by the selected calendar date. The banner, exercise thumbnails, previews, guides, and library share the same mascot for that date. Select an exercise thumbnail or name to change the viewer, and open **Exercise notes** for its full guide. The timetable becomes a compact day selector on phones.
 
-**The weekly split and set counts come from the routine owner.** Exercise choices, rep ranges, and rest times are provisional and can be corrected later. Four exercises have generated Bacon Hair still-image previews; animations and the remaining demonstrations are pending.
+**The weekly split and set counts come from the routine owner.** Monday starts with a low-incline Smith machine press for upper chest, followed by machine chest press and a pec-deck chest fly before triceps. Tuesday opens with pull-ups. Other exercise choices, rep ranges, and rest times are provisional. Every exercise has two still illustrations, one for the orange kitten and one for the cream bunny, with a little toot cloud in both.
 
 ## Current weekly split
 
@@ -13,9 +13,9 @@ The site uses the selected **Training Club** design: warm ivory, forest green, t
 | Monday | Chest and triceps | 3 exercises × 2 sets per muscle: 12 total |
 | Tuesday | Back and biceps | 3 exercises × 2 sets per muscle: 12 total |
 | Wednesday | Rest | 0 |
-| Thursday | Shoulders and forearms | 3 exercises × 2 sets per muscle: 12 total |
+| Thursday | Shoulders and forearms | 4 shoulder exercises and 3 forearm exercises × 2 sets each: 14 total |
 | Friday | Biceps and triceps | 3 exercises × 2 sets per muscle: 12 total |
-| Saturday | Legs and calves | 5 exercises including calves × 2 sets: 10 total |
+| Saturday | Legs and calves | 5 slots × 2 sets: 10 total. Choose one thigh machine exercise and one calf raise. |
 | Sunday | Rest | 0 |
 
 Counts use each exercise's primary target muscle. Secondary involvement in compound movements is not counted twice. Workout durations are not supplied and are omitted until confirmed.
@@ -67,6 +67,7 @@ When the exercise choices, reps, and rest times are confirmed, set `routineMeta.
 
 - Select any day to view its workout or rest day.
 - Check off individual sets. Completing a set starts that exercise's rest timer.
+- On Saturday, switch between seated hip adduction and abduction, or between standing and seated calf raises. The app saves each week's choices and tracks two sets in each slot.
 - The timer supports 60/90/120-second presets, pause, resume, and reset. It uses a wall-clock deadline, so returning from a background tab shows the correct remaining time.
 - Progress saves in browser storage, separately for each calendar week, day, and exercise. It stays on that browser/device and is not synced between friends. Clearing browser data clears it. If browser storage is blocked, the routine still works with temporary progress.
 - Week navigation repeats the configured schedule. Rest days link to the next workout, including the following week.
@@ -99,5 +100,5 @@ src/lib/progress.ts               Week keys and saved set progress
 src/lib/timer.ts                  Countdown helpers
 src/lib/assets.ts                 Root and repository-subfolder asset URLs
 src/styles.css                   Responsive styling
-public/                          Favicon, Bacon Hair stills, and gym hero image
+public/                          Favicon and two sets of pixel-art gym banners and exercise illustrations
 ```

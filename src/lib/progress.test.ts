@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { routineMeta } from '../data/routine';
+import { routineMeta, weekPlan } from '../data/routine';
 import type { DayPlan, Exercise } from '../data/routine';
-import { countCompletedSets, countTotalSets, getStorageKey, getWeekKey, sanitizeProgress, toggleSet } from './progress';
+import { countCompletedSets, countTotalSets, getStorageKey, getWeekKey, sanitizeExerciseChoices, sanitizeProgress, toggleSet } from './progress';
 
 // Exercise content changes independently of the behavior these helpers guarantee.
 const sharedExercise: Exercise = {
@@ -53,6 +53,30 @@ test('inherited completion properties are never accepted from storage', () => {
   const inheritedExercise = { monday: Object.create({ 'shared-exercise': [true, true] }) };
   assert.equal(countCompletedSets(monday, sanitizeProgress(inheritedDay, fixtureDays)), 0);
   assert.equal(countCompletedSets(monday, sanitizeProgress(inheritedExercise, fixtureDays)), 0);
+});
+
+test('previous Monday chest fly checkmarks carry over to the pec deck', () => {
+  const legacy = { 'cable-fly': [true, false] };
+  assert.deepEqual(sanitizeProgress({ monday: legacy }, weekPlan).monday['pec-deck-fly'], [true, false]);
+  const current = { ...legacy, 'pec-deck-fly': [false, true] };
+  assert.deepEqual(sanitizeProgress({ monday: current }, weekPlan).monday['pec-deck-fly'], [false, true]);
+});
+
+test('saved leg day choices are limited to their slot and preserve existing set progress', () => {
+  const saved = {
+    saturday: { 'calf-raise': [true, false], 'leg-press': [true, true] },
+    exerciseChoices: {
+      saturday: { 'hip-adduction': 'hip-abduction', 'calf-raise': 'seated-calf-raise', 'leg-press': 'lying-leg-curl' },
+      friday: { 'calf-raise': 'seated-calf-raise' },
+    },
+  };
+  assert.deepEqual(sanitizeExerciseChoices(saved, weekPlan), {
+    saturday: { 'hip-adduction': 'hip-abduction', 'calf-raise': 'seated-calf-raise' },
+  });
+  assert.deepEqual(sanitizeExerciseChoices({ exerciseChoices: { saturday: { 'calf-raise': 'hip-abduction' } } }, weekPlan), {});
+  assert.deepEqual(sanitizeExerciseChoices(saved.saturday, weekPlan), {});
+  assert.deepEqual(sanitizeProgress(saved, weekPlan).saturday['calf-raise'], [true, false]);
+  assert.deepEqual(sanitizeProgress(saved, weekPlan).saturday['leg-press'], [true, true]);
 });
 
 test('reused exercises retain independent progress for each day and toggles are immutable', () => {
