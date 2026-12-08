@@ -2,13 +2,13 @@ export type Mascot = 'kitten' | 'bunny';
 
 export const mascots = {
   kitten: {
-    title: 'Kitten Gym',
+    title: 'Dookies Gym',
     animal: 'An orange pixel kitten',
     banner: '/images/kitten-gym.webp',
     caption: 'Kitten illustration',
   },
   bunny: {
-    title: 'Bunny Gym',
+    title: 'Tooters Gym',
     animal: 'A cream pixel bunny',
     banner: '/images/bunny-gym.webp',
     caption: 'Bunny illustration',

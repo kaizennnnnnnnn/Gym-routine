@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, BarbellIcon, CheckIcon, CheckCircleIcon, CoffeeIcon, CopyIcon, InfoIcon, MagnifyingGlassIcon, ShareNetworkIcon, TimerIcon } from '@phosphor-icons/react';
-import { exerciseLibrary, exerciseWithMascot, routineMeta, weekPlan } from './data/routine';
+import { ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, BarbellIcon, CheckIcon, CheckCircleIcon, CoffeeIcon, CopyIcon, MagnifyingGlassIcon, ShareNetworkIcon, TimerIcon } from '@phosphor-icons/react';
+import { exerciseLibrary, exerciseWithMascot, weekPlan } from './data/routine';
 import type { DayPlan, Exercise, ExerciseOptionGroup } from './data/routine';
 import { countCompletedSets, countTotalSets, getStorageKey, getWeekKey, sanitizeExerciseChoices, sanitizeProgress, toggleSet } from './lib/progress';
 import type { ExerciseChoices, Progress } from './lib/progress';
@@ -232,7 +232,7 @@ export default function App() {
   const theme = mascots[mascot];
 
   useEffect(() => {
-    document.title = `SET — ${theme.title}`;
+    document.title = `Zara — ${theme.title}`;
   }, [theme.title]);
 
   useEffect(() => {
@@ -262,8 +262,8 @@ export default function App() {
   return <div className="app-shell" data-mascot={mascot}>
     <a className="skip-link" href="#main">Skip to routine</a>
     <header className="site-header">
-      <button className="wordmark" onClick={() => setPage('week')} aria-label="SET home">
-        <span className="brand-tile" aria-hidden="true"><span className="pixel-mascot" /></span>SET
+      <button className="wordmark" onClick={() => setPage('week')} aria-label="Zara home">
+        <span className="brand-tile" aria-hidden="true"><span className="pixel-mascot" /></span>Zara
       </button>
       <nav aria-label="Main navigation">
         <button className={page === 'week' ? 'active' : ''} aria-current={page === 'week' ? 'page' : undefined} onClick={() => setPage('week')}>My week</button>
@@ -279,10 +279,9 @@ export default function App() {
         </div>
         <img key={mascot} className="hero-image" src={assetUrl(theme.banner)} width="1200" height="400" alt={`${theme.animal} sitting in a colorful gym.`} fetchPriority="high" />
       </section>
-      {routineMeta.hasPlaceholderExercises && <div className="draft-notice"><InfoIcon size={15} aria-hidden="true" /><p><strong>Schedule confirmed.</strong> Some exercise choices, plus rep ranges and rest times, are still provisional.</p></div>}
       {page === 'week' ? <WeekView key={currentWeek} start={start} selectedIndex={selectedIndex} mascot={mascot} onDaySelect={setSelectedIndex} onWeekChange={changeWeek} onOpen={setExercise} /> : <ExerciseLibrary mascot={mascot} onOpen={setExercise} />}
     </main>
-    <footer className="site-footer"><span className="footer-brand">SET</span><span>{theme.title}</span></footer>
+    <footer className="site-footer"><span className="footer-brand">Zara</span><span>{theme.title}</span></footer>
     <div className="share-status" role="status">{shareStatus && <><CopyIcon size={15} aria-hidden="true" />{shareStatus}</>}</div>
     <ExerciseDialog exercise={exercise} onClose={() => setExercise(null)} />
     <dialog className="confirm-dialog share-dialog" ref={shareDialog} aria-labelledby="share-title"><h2 id="share-title">Share this routine</h2><p>Copy this link for your training partner. Progress stays on each person’s device.</p><input ref={shareInput} aria-label="Routine link" readOnly value={window.location.href} onFocus={(event) => event.target.select()} /><button className="button button-dark" onClick={() => shareDialog.current?.close()}>Done</button></dialog>

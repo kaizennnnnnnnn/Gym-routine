@@ -1,8 +1,8 @@
-# SET — Gym routine
+# Zara — Gym routine
 
 A small, mobile-friendly place to share a gym routine. Built with React, TypeScript, and Vite, ready to import into Vercel.
 
-The gym uses a cozy pixel-art design with a lilac, mint, and butter-yellow palette and self-hosted Pixelify Sans and DM Sans. Kitten Gym and Bunny Gym alternate by the selected calendar date. The banner, exercise thumbnails, previews, guides, and library share the same mascot for that date. Select an exercise thumbnail or name to change the viewer, and open **Exercise notes** for its full guide. The timetable becomes a compact day selector on phones.
+The gym uses a cozy pixel-art design with a lilac, mint, and butter-yellow palette and self-hosted Pixelify Sans and DM Sans. Dookies Gym (kitten) and Tooters Gym (bunny) alternate by the selected calendar date. The banner, exercise thumbnails, previews, guides, and library share the same mascot for that date. Select an exercise thumbnail or name to change the viewer, and open **Exercise notes** for its full guide. The timetable becomes a compact day selector on phones.
 
 **The weekly split and set counts come from the routine owner.** Monday starts with a low-incline Smith machine press for upper chest, followed by machine chest press and a pec-deck chest fly before triceps. Tuesday opens with pull-ups. Other exercise choices, rep ranges, and rest times are provisional. Every exercise has two still illustrations, one for the orange kitten and one for the cream bunny, with a little toot cloud in both.
 
@@ -61,7 +61,7 @@ Each exercise has a name, muscle group, equipment, sets, reps, rest in seconds, 
 
 The numbers above are examples of the data format. For a GIF or image, use `kind: 'image'`, a `src`, and descriptive `alt` text. For YouTube, use `kind: 'youtube'` with a video URL or video ID. YouTube embeds load only after the viewer presses **Load video**. Put local media in `public/demos/`; only use demonstrations you have permission to share. Add captions to videos with speech.
 
-When the exercise choices, reps, and rest times are confirmed, set `routineMeta.hasPlaceholderExercises` to `false`, update its description, and replace provisional notes. The draft banner and provisional labels will disappear automatically. `shortTitle` supplies a compact day label; set `durationMinutes` to `null` when duration is unconfirmed. Media can include an optional caption, used for the current still-image concepts.
+When the exercise choices, reps, and rest times are confirmed, set `routineMeta.hasPlaceholderExercises` to `false`, update its description, and replace provisional notes. `shortTitle` supplies a compact day label; set `durationMinutes` to `null` when duration is unconfirmed. Media can include an optional caption, used for the current still-image concepts.
 
 ## Behavior
 

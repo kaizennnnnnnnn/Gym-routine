@@ -86,6 +86,7 @@ svg { flex-shrink: 0; }
   grid-template-columns: minmax(0, .95fr) minmax(0, 1.7fr);
   align-items: stretch;
   min-height: 254px;
+  margin-bottom: 24px;
   overflow: hidden;
   background: var(--lavender);
   border: 2px solid var(--ink);
@@ -111,9 +112,6 @@ svg { flex-shrink: 0; }
 .hero-copy h1 { font: 700 clamp(52px, 6.4vw, 95px)/.83 var(--pixel-font); letter-spacing: -.06em; max-width: 6ch; text-shadow: 3px 3px #fef7ff; }
 .hero-copy p { margin-top: 20px; font-size: 14px; font-weight: 700; color: var(--muted); }
 .hero-image { display: block; width: 100%; height: 100%; min-height: 0; max-height: 330px; object-fit: cover; object-position: center; image-rendering: pixelated; }
-.draft-notice { display: flex; align-items: center; gap: 8px; margin: 20px 0 21px; color: var(--muted); font-size: 12px; line-height: 1.5; }
-.draft-notice > svg { color: var(--accent); }
-.draft-notice strong { color: var(--ink); }
 
 .training-layout { display: grid; grid-template-columns: minmax(215px, 250px) minmax(0, 1fr); align-items: start; gap: 26px; }
 .week-sidebar, .exercise-viewer, .timer-panel, .exercise-group, .recovery-panel {
@@ -335,14 +333,12 @@ dialog::backdrop { background: #3827468a; }
   .nav-short { display: inline; }
   .share-button { width: 35px; min-height: 34px; padding: 3px; }
   .share-button > span { display: none; }
-  .club-intro { grid-template-columns: 1fr; min-height: 0; box-shadow: 3px 3px 0 var(--ink); }
+  .club-intro { grid-template-columns: 1fr; min-height: 0; margin-bottom: 16px; box-shadow: 3px 3px 0 var(--ink); }
   .hero-copy { padding: 17px 13px 15px; border: 0; border-bottom: 2px solid var(--ink); }
   .hero-copy::after { inset: 0 0 0 auto; height: auto; width: 12px; }
   .hero-copy h1 { font-size: clamp(46px, 10vw, 67px); max-width: none; }
   .hero-copy p { margin-top: 7px; font-size: 13px; }
   .hero-image { height: auto; aspect-ratio: 2.4; }
-  .draft-notice { font-size: 11px; margin: 14px 0; align-items: flex-start; }
-  .draft-notice > svg { margin-top: 1px; }
   .week-sidebar { padding: 9px; }
   .week-date { margin: 4px 0 8px; }
   .week-heading h2 { font-size: 28px; }
