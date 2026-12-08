@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { ArrowCounterClockwise, Pause, Play } from '@phosphor-icons/react';
 import { formatTime, secondsUntil } from '../lib/timer';
 
@@ -11,6 +11,7 @@ type TimerState = {
 
 export type RestTimerProps = {
   request: { seconds: number; token: number } | null;
+  onComplete: () => void;
 };
 
 const presets = [60, 90, 120];
@@ -28,8 +29,13 @@ function makeTimer(seconds: number, start = false): TimerState {
   };
 }
 
-export function RestTimer({ request }: RestTimerProps) {
+export function RestTimer({ request, onComplete }: RestTimerProps) {
   const [timer, setTimer] = useState<TimerState>(() => makeTimer(90));
+  const onRestComplete = useEffectEvent(onComplete);
+
+  useEffect(() => {
+    if (timer.status === 'complete') onRestComplete();
+  }, [timer.status]);
 
   useEffect(() => {
     if (request) setTimer(makeTimer(request.seconds, true));

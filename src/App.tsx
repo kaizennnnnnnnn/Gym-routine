@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, BarbellIcon, CheckIcon, CheckCircleIcon, CoffeeIcon, CopyIcon, MagnifyingGlassIcon, ShareNetworkIcon, TimerIcon } from '@phosphor-icons/react';
+import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { ArrowLeftIcon, ArrowRightIcon, ArrowUpRightIcon, BarbellIcon, CheckIcon, CheckCircleIcon, CoffeeIcon, CopyIcon, MagnifyingGlassIcon, ShareNetworkIcon, SpeakerHighIcon, SpeakerSlashIcon, TimerIcon } from '@phosphor-icons/react';
 import { exerciseLibrary, exerciseWithMascot, weekPlan } from './data/routine';
 import type { DayPlan, Exercise, ExerciseOptionGroup } from './data/routine';
 import { countCompletedSets, countTotalSets, getStorageKey, getWeekKey, sanitizeExerciseChoices, sanitizeProgress, toggleSet } from './lib/progress';
@@ -7,12 +7,14 @@ import type { ExerciseChoices, Progress } from './lib/progress';
 import { assetUrl } from './lib/assets';
 import { mascotForDate, mascots } from './lib/mascot';
 import type { Mascot } from './lib/mascot';
+import { playWorkoutSound, stopWorkoutSounds, type SoundCue } from './lib/sounds';
 import ExerciseDialog from './components/ExerciseDialog';
 import ExerciseViewer from './components/ExerciseViewer';
 import RestTimer from './components/RestTimer';
 
 const dateLabel = new Intl.DateTimeFormat('en', { month: 'short', day: 'numeric' });
 const longDateLabel = new Intl.DateTimeFormat('en', { weekday: 'long', month: 'long', day: 'numeric' });
+const soundPreferenceKey = 'gym-routine:sound';
 
 function weekDate(key: string) {
   const [year, month, day] = key.split('-').map(Number);
@@ -71,15 +73,16 @@ function ExerciseRow({ exercise, index, completed, active, optionGroup, onChoose
     </div>
     <div className="row-prescription"><strong>{exercise.sets} × {exercise.reps}</strong><span>sets × reps</span></div>
     <div className="set-tracker" aria-label={`${exercise.name} sets`}>
-      {completed.map((done, set) => <button key={set} className={`set-button ${done ? 'done' : ''}`} aria-pressed={done} aria-label={`${exercise.name}, set ${set + 1}, ${done ? 'complete' : 'incomplete'}`} onClick={() => onToggle(set)}>{done ? <CheckIcon size={18} weight="bold" aria-hidden="true" /> : <span>{set + 1}</span>}</button>)}
+      {completed.map((done, set) => <button key={set} className={`set-button ${done ? 'done' : ''}`} data-sound="manual" aria-pressed={done} aria-label={`${exercise.name}, set ${set + 1}, ${done ? 'complete' : 'incomplete'}`} onClick={() => onToggle(set)}>{done ? <CheckIcon size={18} weight="bold" aria-hidden="true" /> : <span>{set + 1}</span>}</button>)}
     </div>
     <button className="row-guide icon-button" onClick={onOpen} aria-label={`Open ${exercise.name} guide`}><ArrowUpRightIcon size={18} aria-hidden="true" /></button>
   </article>;
 }
 
-function WeekView({ start, selectedIndex, mascot, onDaySelect, onWeekChange, onOpen }: {
+function WeekView({ start, selectedIndex, mascot, onDaySelect, onWeekChange, onOpen, onSound }: {
   start: Date; selectedIndex: number; mascot: Mascot; onDaySelect: (index: number) => void;
   onWeekChange: (offset: number, dayIndex?: number) => void; onOpen: (exercise: Exercise) => void;
+  onSound: (cue: SoundCue) => void;
 }) {
   const isCurrentWeek = getWeekKey(start) === getWeekKey();
   const currentDayIndex = todayIndex();
@@ -137,7 +140,12 @@ function WeekView({ start, selectedIndex, mascot, onDaySelect, onWeekChange, onO
   function toggle(slotId: string, restSeconds: number, set: number) {
     const wasComplete = progress[day.id]?.[slotId]?.[set] === true;
     setProgress((previous) => toggleSet(previous, day, slotId, set));
-    if (!wasComplete) startRest(restSeconds);
+    if (wasComplete) {
+      onSound('click');
+      return;
+    }
+    onSound(completedSets + 1 === totalSets ? 'workout' : 'set');
+    startRest(restSeconds);
   }
 
   function selectDay(index: number) {
@@ -172,7 +180,7 @@ function WeekView({ start, selectedIndex, mascot, onDaySelect, onWeekChange, onO
       <header className="workout-heading"><h2 id="workout-heading"><span>{day.label}<span className="heading-slash"> / </span></span>{day.title}</h2><span className={`session-count ${complete ? 'complete' : ''}`}>{complete && <CheckCircleIcon size={18} aria-hidden="true" />}{completedSets} of {totalSets} sets</span></header>
       <div className="workout-meta"><p className="workout-focus">{day.focus}</p><span className="selected-date">{longDateLabel.format(dayDate(start, selectedIndex))}</span></div>
       {day.type === 'workout' && preview ? <>
-        <div className="session-tools" ref={viewerRef}><ExerciseViewer exercise={preview} onOpenGuide={() => onOpen(preview)} /><RestTimer request={timerRequest} /></div>
+        <div className="session-tools" ref={viewerRef}><ExerciseViewer exercise={preview} onOpenGuide={() => onOpen(preview)} /><RestTimer request={timerRequest} onComplete={() => onSound('rest')} /></div>
         <div className="exercise-list" ref={exerciseList}>
           {exerciseGroups.map(({ name, exercises: groupExercises }) => <section className="exercise-group" key={name} aria-label={`${name} exercises`}>
             <div className="exercise-group-heading"><h3>{name}</h3><span>{groupExercises.reduce((total, item) => total + item.sets, 0)} working sets</span></div>
@@ -225,6 +233,10 @@ export default function App() {
   const [selectedIndex, setSelectedIndex] = useState(todayIndex);
   const [exercise, setExercise] = useState<Exercise | null>(null);
   const [shareStatus, setShareStatus] = useState('');
+  const [soundEnabled, setSoundEnabled] = useState(() => {
+    try { return localStorage.getItem(soundPreferenceKey) !== 'off'; }
+    catch { return true; }
+  });
   const shareDialog = useRef<HTMLDialogElement>(null);
   const shareInput = useRef<HTMLInputElement>(null);
   const start = weekDate(currentWeek);
@@ -259,7 +271,26 @@ export default function App() {
     setCurrentWeek(targetWeek);
   }
 
-  return <div className="app-shell" data-mascot={mascot}>
+  function playSound(cue: SoundCue) {
+    if (soundEnabled) playWorkoutSound(cue);
+  }
+
+  function playControlClick(event: MouseEvent<HTMLDivElement>) {
+    if (!(event.target instanceof Element)) return;
+    const control = event.target.closest('button, a[href]');
+    if (control && !control.matches(':disabled, [data-sound="manual"]')) playSound('click');
+  }
+
+  function toggleSound() {
+    const enabled = !soundEnabled;
+    setSoundEnabled(enabled);
+    if (enabled) playWorkoutSound('click');
+    else stopWorkoutSounds();
+    try { localStorage.setItem(soundPreferenceKey, enabled ? 'on' : 'off'); }
+    catch { /* The toggle still works for the current visit. */ }
+  }
+
+  return <div className="app-shell" data-mascot={mascot} onClickCapture={playControlClick}>
     <a className="skip-link" href="#main">Skip to routine</a>
     <header className="site-header">
       <button className="wordmark" onClick={() => setPage('week')} aria-label="Zara home">
@@ -269,7 +300,12 @@ export default function App() {
         <button className={page === 'week' ? 'active' : ''} aria-current={page === 'week' ? 'page' : undefined} onClick={() => setPage('week')}>My week</button>
         <button className={page === 'library' ? 'active' : ''} aria-label="Exercise library" aria-current={page === 'library' ? 'page' : undefined} onClick={() => setPage('library')}><span className="nav-long">Exercise library</span><span className="nav-short">Library</span></button>
       </nav>
-      <button className="share-button" onClick={share} aria-label="Share routine"><ShareNetworkIcon size={17} aria-hidden="true" /><span>Share routine</span></button>
+      <div className="header-actions">
+        <button className="sound-button" type="button" data-sound="manual" onClick={toggleSound} aria-label="Workout sounds" aria-pressed={soundEnabled} title={soundEnabled ? 'Mute workout sounds' : 'Unmute workout sounds'}>
+          {soundEnabled ? <SpeakerHighIcon size={20} aria-hidden="true" /> : <SpeakerSlashIcon size={20} aria-hidden="true" />}
+        </button>
+        <button className="share-button" onClick={share} aria-label="Share routine"><ShareNetworkIcon size={17} aria-hidden="true" /><span>Share routine</span></button>
+      </div>
     </header>
     <main id="main">
       <section className="club-intro" aria-labelledby="page-title">
@@ -279,7 +315,7 @@ export default function App() {
         </div>
         <img key={mascot} className="hero-image" src={assetUrl(theme.banner)} width="1200" height="400" alt={`${theme.animal} sitting in a colorful gym.`} fetchPriority="high" />
       </section>
-      {page === 'week' ? <WeekView key={currentWeek} start={start} selectedIndex={selectedIndex} mascot={mascot} onDaySelect={setSelectedIndex} onWeekChange={changeWeek} onOpen={setExercise} /> : <ExerciseLibrary mascot={mascot} onOpen={setExercise} />}
+      {page === 'week' ? <WeekView key={currentWeek} start={start} selectedIndex={selectedIndex} mascot={mascot} onDaySelect={setSelectedIndex} onWeekChange={changeWeek} onOpen={setExercise} onSound={playSound} /> : <ExerciseLibrary mascot={mascot} onOpen={setExercise} />}
     </main>
     <footer className="site-footer"><span className="footer-brand">Zara</span><span>{theme.title}</span></footer>
     <div className="share-status" role="status">{shareStatus && <><CopyIcon size={15} aria-hidden="true" />{shareStatus}</>}</div>

@@ -78,7 +78,12 @@ svg { flex-shrink: 0; }
 .site-header nav button:hover { background: var(--pink); }
 .site-header nav button.active { background: var(--lavender); border-color: var(--ink); box-shadow: 2px 2px 0 var(--ink); }
 .nav-short { display: none; }
-.share-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 42px; margin-left: auto; padding: 8px 14px; white-space: nowrap; background: var(--mint); border: 2px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--ink); font-size: 13px; font-weight: 750; }
+.header-actions { display: flex; align-items: center; gap: 9px; margin-left: auto; }
+.sound-button, .share-button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; border: 2px solid var(--ink); border-radius: 4px; box-shadow: 2px 2px 0 var(--ink); }
+.sound-button { width: 42px; padding: 0; background: var(--butter); }
+.sound-button[aria-pressed="false"] { background: var(--surface); }
+.sound-button:hover { background: var(--pink); }
+.share-button { gap: 8px; padding: 8px 14px; white-space: nowrap; background: var(--mint); font-size: 13px; font-weight: 750; }
 .share-button:hover { background: #bde4c4; }
 
 .club-intro {
@@ -322,8 +327,7 @@ dialog::backdrop { background: #3827468a; }
   .week-device-note { display: none; }
 }
 
-@media (max-width: 620px) {
-  .app-shell { width: calc(100% - 30px); }
+@media (max-width: 700px) {
   .site-header { min-height: 65px; gap: 9px 15px; }
   .wordmark { font-size: 30px; gap: 6px; }
   .brand-tile { width: 29px; height: 29px; }
@@ -331,8 +335,13 @@ dialog::backdrop { background: #3827468a; }
   .site-header nav button { padding: 6px 8px; font-size: 12px; }
   .nav-long { display: none; }
   .nav-short { display: inline; }
-  .share-button { width: 35px; min-height: 34px; padding: 3px; }
+  .header-actions { gap: 6px; }
+  .sound-button, .share-button { width: 36px; min-height: 36px; padding: 3px; }
   .share-button > span { display: none; }
+}
+
+@media (max-width: 620px) {
+  .app-shell { width: calc(100% - 30px); }
   .club-intro { grid-template-columns: 1fr; min-height: 0; margin-bottom: 16px; box-shadow: 3px 3px 0 var(--ink); }
   .hero-copy { padding: 17px 13px 15px; border: 0; border-bottom: 2px solid var(--ink); }
   .hero-copy::after { inset: 0 0 0 auto; height: auto; width: 12px; }
@@ -381,11 +390,16 @@ dialog::backdrop { background: #3827468a; }
   .exercise-dialog, .confirm-dialog { padding: 15px; }
 }
 
-@media (max-width: 350px) {
+@media (max-width: 390px) {
   .site-header { gap: 7px; }
   .wordmark { font-size: 26px; }
   .brand-tile { width: 26px; height: 26px; }
   .site-header nav button { padding-inline: 6px; }
+}
+
+@media (max-width: 350px) {
+  .site-header { display: grid; grid-template-columns: 1fr auto; padding: 9px 0 10px; }
+  .site-header nav { grid-row: 2; grid-column: 1 / -1; }
   .week-overview { flex-wrap: wrap; }
   .timer-actions .button svg { width: 13px; }
 }
